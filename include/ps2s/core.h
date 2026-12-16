@@ -8,6 +8,7 @@
 #define ps2s_core_h
 
 #include <malloc.h>
+#include <new>
 
 //  #include "eetypes.h"
 //  #include "eestruct.h"
@@ -124,10 +125,10 @@ Core::FToI4(float flp)
     uint32_t fip;
 
     asm __volatile__("qmtc2		%1, $vf1	\n"
-                     "vftoi4	$vf1, $vf1	\n"
+                     "vftoi4.xyzw	$vf1, $vf1	\n"
                      "qmfc2		%0, $vf1	\n"
                      : "=r"(fip)
-                     : "r"(flp));
+                     : "r"(__builtin_bit_cast(uint32_t, flp)));
 
     return fip;
 }
