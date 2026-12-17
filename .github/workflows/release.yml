@@ -18,28 +18,30 @@ jobs:
       - uses: ps2build/setup-sdk@aa8619b0ee7f611b5497cba7aab1c054ad0f738b
         with:
           ps2dev: /opt/ps2dev
-          components: toolchain,cmake,ninja,sdk-core
+          components: toolchain,llvm-toolchain,cmake,ninja,sdk-core
 
-      - name: Configure
-        env:
-          PS2DEV: /opt/ps2dev
+      - name: Build and install
         run: |
-          cmake -S . -B build -G Ninja \
-            -DCMAKE_MAKE_PROGRAM=/opt/ps2dev/tools/ninja \
-            -DCMAKE_INSTALL_PREFIX=/opt/ps2dev/packages/world/ps2stuff
-
-      - name: Build
-        run: cmake --build build
-
-      - name: Install
-        run: cmake --install build
+          for pair in packages:gcc packages-llvm:llvm; do
+            set="${pair%%:*}"
+            toolchain="${pair##*:}"
+            cmake -S . -B "build-$toolchain" -G Ninja \
+              -DCMAKE_MAKE_PROGRAM=/opt/ps2dev/tools/ninja \
+              -DCMAKE_TOOLCHAIN_FILE="/opt/ps2dev/cmake/ps2-ee-$toolchain.cmake" \
+              -DCMAKE_INSTALL_PREFIX="/opt/ps2dev/$set/world/ps2stuff"
+            cmake --build "build-$toolchain"
+            cmake --install "build-$toolchain"
+          done
 
       - name: Bundle license
         run: |
           cp COPYING /opt/ps2dev/packages/world/ps2stuff/COPYING
+          cp COPYING /opt/ps2dev/packages-llvm/world/ps2stuff/COPYING
 
       - name: Package
-        run: (cd /opt/ps2dev/packages/world/ps2stuff && zip -qr "$GITHUB_WORKSPACE/ps2stuff-${GITHUB_REF_NAME}.zip" .)
+        run: |
+          (cd /opt/ps2dev/packages/world/ps2stuff && zip -qr "$GITHUB_WORKSPACE/ps2stuff-${GITHUB_REF_NAME}-gcc.zip" .)
+          (cd /opt/ps2dev/packages-llvm/world/ps2stuff && zip -qr "$GITHUB_WORKSPACE/ps2stuff-${GITHUB_REF_NAME}-llvm.zip" .)
 
       - name: Publish release
         env:
