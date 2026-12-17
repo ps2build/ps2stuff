@@ -199,8 +199,8 @@ Min(unsigned int a, unsigned int b)
     return (a < b) ? a : b;
 }
 
-inline uint32_t
-Min(uint32_t a, uint32_t b)
+inline unsigned long
+Min(unsigned long a, unsigned long b)
 {
     return (a < b) ? a : b;
 }

@@ -50,38 +50,26 @@ const char* ev1_Name[COP0_NUM_PERF_EVENTS] = {
 
 void SetupPerfCounters(uint32_t evt_0, uint32_t evt_1)
 {
+    // PCCR: CTE (bit 31), EVENT1 (bits 19:15), U1 (bit 14),
+    // EVENT0 (bits 9:5), U0 (bit 4).
+    register uint32_t pccr asm("$8") = 0x80000000u
+        | ((evt_1 & 31) << 15) | (1u << 14)
+        | ((evt_0 & 31) << 5) | (1u << 4);
+
+    // The LLVM assembler does not know MTPS and MTPC. The words are the
+    // encodings, and MTPS reads PCCR from $8.
     asm __volatile__(
-
-        ".set	noreorder							\n"
-
-        "mtps	$0,0			# halt performance counters		\n"
-        "sync.p				# 					\n"
-
-        "mtpc	$0,0 			# set perfcounter 0 to $0		\n"
-        "mtpc	$0,1 			# set perfcounter 1 to $0		\n"
-
-        "sync.p				# 					\n"
-
-        "andi	%0,%0,31 		# mask off unused bits			\n"
-        "andi	%1,%1,31							\n"
-
-        "sll    	%0,%0,5							\n"
-        "sll    	%1,%1,15						\n"
-
-        "ori    	%0,%0,16 	# set U0				\n"
-        "ori    	%1,%1,1<<14	# set U1				\n"
-
-        "or     	%0,%1,%0						\n"
-        "lui    	%1,0x8000	# master enable				\n"
-
-        "or     	%0,%1,%0	# set top bit - this is Counter Enable	\n"
-        "mtps	%0,0 			# truly - we rule			\n"
-        "sync.p									\n"
-
-        ".set	reorder								\n"
-
+        ".set	noreorder				\n"
+        ".word	0x4080c800	# mtps $zero, 0	\n"
+        "sync.p					\n"
+        ".word	0x4080c801	# mtpc $zero, 0	\n"
+        ".word	0x4080c803	# mtpc $zero, 1	\n"
+        "sync.p					\n"
+        ".word	0x4088c800	# mtps $8, 0	\n"
+        "sync.p					\n"
+        ".set	reorder					\n"
         : // no output
-        : "r"(evt_0), "r"(evt_1));
+        : "r"(pccr));
 }
 
 }; // end core
